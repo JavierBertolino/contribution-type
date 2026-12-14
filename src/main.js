@@ -1,5 +1,6 @@
 import { buildCalendarDays, getBackgroundLevels, getContributionLevel, getMonthLabels } from "./calendar.js";
 import {
+  buildShareMessage,
   buildXShareUrl,
   canvasToPngBlob,
   drawShareImage,
@@ -31,6 +32,45 @@ function setShareStatus(message) {
       shareStatus.textContent = "";
     }, 4000);
   }
+}
+
+function supportsImageShare() {
+  try {
+    const navigatorRef = window.navigator;
+    const FileConstructor = window.File;
+    if (
+      typeof navigatorRef?.share !== "function"
+      || typeof navigatorRef?.canShare !== "function"
+      || typeof FileConstructor !== "function"
+    ) return false;
+    const probe = new FileConstructor([new Uint8Array([0])], "contribution-type.png", { type: "image/png" });
+    return navigatorRef.canShare({ files: [probe] });
+  } catch {
+    return false;
+  }
+}
+
+async function createShareImageFile(model) {
+  if (document.fonts?.ready) await document.fonts.ready;
+  const canvas = document.createElement("canvas");
+  drawShareImage(canvas, model);
+  const blob = await canvasToPngBlob(canvas);
+  const FileConstructor = window.File;
+  if (typeof FileConstructor !== "function") throw new Error("File sharing is not available");
+  return new FileConstructor([blob], getShareFileName(model.phrase), { type: "image/png" });
+}
+
+async function saveShareImage(model) {
+  const file = await createShareImageFile(model);
+  const objectUrl = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  return file;
 }
 
 function setShareAvailable(isAvailable, phrase) {
@@ -163,18 +203,7 @@ downloadButton.addEventListener("click", async () => {
   if (!model) return;
   downloadButton.disabled = true;
   try {
-    if (document.fonts?.ready) await document.fonts.ready;
-    const canvas = document.createElement("canvas");
-    drawShareImage(canvas, model);
-    const blob = await canvasToPngBlob(canvas);
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = objectUrl;
-    link.download = getShareFileName(model.phrase);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    await saveShareImage(model);
     setShareStatus("Image downloaded.");
   } catch (error) {
     console.error(error);
@@ -184,12 +213,47 @@ downloadButton.addEventListener("click", async () => {
   }
 });
 
-shareXButton.addEventListener("click", (event) => {
-  if (!shareModel) {
+shareXButton.addEventListener("click", async (event) => {
+  const model = shareModel;
+  if (!model) {
     event.preventDefault();
     return;
   }
-  setShareStatus("Opening X…");
+
+  if (!supportsImageShare()) {
+    // The X intent cannot attach media, so open it and download the PNG for manual attach.
+    setShareStatus("Downloading the image for your post…");
+    try {
+      await saveShareImage(model);
+      setShareStatus("Image downloaded. Attach it to your post in X.");
+    } catch (error) {
+      console.error(error);
+      setShareStatus("Could not export the image. Try again.");
+    }
+    return;
+  }
+
+  event.preventDefault();
+  setShareStatus("Opening the share sheet…");
+  try {
+    const file = await createShareImageFile(model);
+    const message = buildShareMessage({ pageUrl: window.location.href, phrase: model.phrase });
+    await window.navigator.share({ files: [file], text: message });
+    setShareStatus("Shared.");
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      setShareStatus("");
+      return;
+    }
+    console.error(error);
+    try {
+      await saveShareImage(model);
+      setShareStatus("Could not open the share sheet. Image downloaded — attach it in X.");
+    } catch (downloadError) {
+      console.error(downloadError);
+      setShareStatus("Could not share the image. Try again.");
+    }
+  }
 });
 
 phraseInput.value = readPhraseFromUrl(window.location.href) ?? "HAPPY NEW YEAR";

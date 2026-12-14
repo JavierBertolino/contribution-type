@@ -162,10 +162,6 @@ test("links to an X post with the current phrase and a URL that restores it", ()
   assert.match(xUrl.searchParams.get("text"), /HELLO!/);
   const sharedPageUrl = new URL(xUrl.searchParams.get("url"));
   assert.equal(sharedPageUrl.searchParams.get("text"), "HELLO!");
-
-  shareXButton.addEventListener("click", (event) => event.preventDefault(), { once: true });
-  shareXButton.click();
-  assert.equal(document.querySelector("#share-status").textContent, "Opening X…");
 });
 
 test("opens the contribution settings menu with a link to the project repository", () => {

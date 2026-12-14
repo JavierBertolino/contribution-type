@@ -307,12 +307,14 @@ h1 span { color: #7bdc96; }
 .action-button svg { width: 14px; height: 14px; flex: 0 0 auto; fill: currentColor; }
 .action-button:hover:not(:disabled) { border-color: #8b949e; background: #30363d; }
 .action-button:focus-visible { outline: 2px solid #39d353; outline-offset: 2px; }
-.action-button-primary {
-  border-color: #2ea043;
-  background: #238636;
-  color: #fff;
+.action-button-x {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+  font-weight: 700;
 }
-.action-button-primary:hover:not(:disabled) { border-color: #3fb950; background: #2ea043; }
+.action-button-x svg { width: 16px; height: 16px; fill: #000; }
+.action-button-x:hover:not(:disabled) { border-color: #d7d7d7; background: #e6e6e6; color: #000; }
 .action-button:disabled,
 .action-button.is-disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
 

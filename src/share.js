@@ -31,12 +31,19 @@ export function buildSharePageUrl(pageUrl, phrase) {
   return url.toString();
 }
 
-export function buildXShareUrl({ pageUrl, phrase }) {
-  const sharePageUrl = buildSharePageUrl(pageUrl, phrase);
-  const shareText = phrase
+function getShareText(phrase) {
+  return phrase
     ? `I made "${phrase}" with Contribution Type.`
     : "I made a year of tiny green marks with Contribution Type.";
-  const params = new URLSearchParams({ text: shareText, url: sharePageUrl });
+}
+
+export function buildShareMessage({ pageUrl, phrase }) {
+  return `${getShareText(phrase)}\n\n${buildSharePageUrl(pageUrl, phrase)}`;
+}
+
+export function buildXShareUrl({ pageUrl, phrase }) {
+  const sharePageUrl = buildSharePageUrl(pageUrl, phrase);
+  const params = new URLSearchParams({ text: getShareText(phrase), url: sharePageUrl });
   return `https://x.com/intent/post?${params.toString()}`;
 }
 

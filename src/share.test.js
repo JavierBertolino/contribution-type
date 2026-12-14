@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildCalendarDays, getBackgroundLevels, getContributionLevel, getMonthLabels } from "./calendar.js";
 import {
+  buildShareMessage,
   buildSharePageUrl,
   buildXShareUrl,
   canvasToPngBlob,
@@ -53,6 +54,18 @@ test("builds a share page URL that preserves the phrase and other parameters", (
   const clearedUrl = new URL(buildSharePageUrl("https://example.com/app?text=OLD&theme=dark", ""));
   assert.equal(clearedUrl.searchParams.has("text"), false);
   assert.equal(clearedUrl.searchParams.get("theme"), "dark");
+});
+
+test("builds a share message with the phrase and a link that restores it", () => {
+  const message = buildShareMessage({
+    pageUrl: "https://example.com/app",
+    phrase: "HAPPY NEW YEAR",
+  });
+  assert.match(message, /I made "HAPPY NEW YEAR" with Contribution Type\./);
+  const [sentence, link] = message.split("\n\n");
+  assert.ok(sentence);
+  const sharedPageUrl = new URL(link);
+  assert.equal(sharedPageUrl.searchParams.get("text"), "HAPPY NEW YEAR");
 });
 
 test("builds an X intent URL with a sentence and a link to the same art", () => {
