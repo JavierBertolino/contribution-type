@@ -1,4 +1,11 @@
 import { buildCalendarDays, getBackgroundLevels, getContributionLevel, getMonthLabels } from "./calendar.js";
+import {
+  buildXShareUrl,
+  canvasToPngBlob,
+  drawShareImage,
+  getShareFileName,
+  readPhraseFromUrl,
+} from "./share.js";
 import { encodeText, MAX_TEXT_LENGTH } from "./text-art.js";
 
 const phraseInput = document.querySelector("#phrase");
@@ -9,7 +16,36 @@ const contributionCount = document.querySelector("#contribution-count");
 const settingsButton = document.querySelector("#settings-button");
 const settingsMenu = document.querySelector("#settings-menu-list");
 const settingsMenuContainer = document.querySelector(".settings-menu");
+const downloadButton = document.querySelector("#download-image");
+const shareXButton = document.querySelector("#share-x");
+const shareStatus = document.querySelector("#share-status");
 const currentYear = new Date().getFullYear();
+let shareModel = null;
+let statusTimer;
+
+function setShareStatus(message) {
+  clearTimeout(statusTimer);
+  shareStatus.textContent = message;
+  if (message) {
+    statusTimer = setTimeout(() => {
+      shareStatus.textContent = "";
+    }, 4000);
+  }
+}
+
+function setShareAvailable(isAvailable, phrase) {
+  downloadButton.disabled = !isAvailable;
+  shareXButton.classList.toggle("is-disabled", !isAvailable);
+  if (isAvailable) {
+    shareXButton.href = buildXShareUrl({ pageUrl: window.location.href, phrase });
+    shareXButton.removeAttribute("aria-disabled");
+    shareXButton.tabIndex = 0;
+  } else {
+    shareXButton.removeAttribute("href");
+    shareXButton.setAttribute("aria-disabled", "true");
+    shareXButton.tabIndex = -1;
+  }
+}
 
 function setSettingsMenuOpen(isOpen) {
   settingsButton.setAttribute("aria-expanded", String(isOpen));
@@ -32,6 +68,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 function renderCalendar() {
+  setShareStatus("");
   const encoded = encodeText(phraseInput.value);
   const emptyCalendar = buildCalendarDays(currentYear);
   const weekCount = emptyCalendar.days.length / 7;
@@ -111,8 +148,49 @@ function renderCalendar() {
     : "A–Z, 0–9, spaces and . , ! ? - : ' \" are supported. Most letters use 3×5 cells; M, N, Q and W are wider. Letters have a blank-week separator, so longer text may not fit.";
   phraseHelp.classList.toggle("has-error", encoded.tooLong || encoded.unsupported.length > 0 || !fits);
   phraseInput.setAttribute("aria-invalid", String(encoded.tooLong || encoded.unsupported.length > 0 || !fits));
+
+  const canShare = phraseInput.value.trim().length > 0 && !encoded.tooLong && encoded.unsupported.length === 0 && fits;
+  shareModel = canShare
+    ? { days, backgroundLevels, monthLabels, phrase: phraseInput.value, estimate: estimatedCount }
+    : null;
+  setShareAvailable(canShare, phraseInput.value);
 }
 
 phraseInput.addEventListener("input", renderCalendar);
-phraseInput.value = "HAPPY NEW YEAR";
+
+downloadButton.addEventListener("click", async () => {
+  const model = shareModel;
+  if (!model) return;
+  downloadButton.disabled = true;
+  try {
+    if (document.fonts?.ready) await document.fonts.ready;
+    const canvas = document.createElement("canvas");
+    drawShareImage(canvas, model);
+    const blob = await canvasToPngBlob(canvas);
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = getShareFileName(model.phrase);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    setShareStatus("Image downloaded.");
+  } catch (error) {
+    console.error(error);
+    setShareStatus("Could not export the image. Try again.");
+  } finally {
+    downloadButton.disabled = !shareModel;
+  }
+});
+
+shareXButton.addEventListener("click", (event) => {
+  if (!shareModel) {
+    event.preventDefault();
+    return;
+  }
+  setShareStatus("Opening X…");
+});
+
+phraseInput.value = readPhraseFromUrl(window.location.href) ?? "HAPPY NEW YEAR";
 renderCalendar();
